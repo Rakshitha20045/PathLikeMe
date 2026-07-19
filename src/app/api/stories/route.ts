@@ -21,7 +21,14 @@ export async function POST(request: NextRequest) {
       inputType: "search_document",
     });
 
-    const embedding = (response.embeddings as any).float[0];
+    // Use optional chaining to safely access embeddings
+    const embedding = (response as any).embeddings?.float?.[0] || (response as any).embeddings?.[0];
+    
+    if (!embedding) {
+      console.error("Cohere response:", JSON.stringify(response));
+      throw new Error("Failed to generate embedding");
+    }
+
     // 2. Insert story with embedding
     const { data: story, error: storyError } = await supabase
       .from("stories")
