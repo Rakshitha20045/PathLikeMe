@@ -63,29 +63,51 @@ export async function POST(request: Request) {
         inputType: "search_query",
       });
 
-      console.log("Cohere raw response:", JSON.stringify(response, null, 2));
-      console.log("Embeddings type:", typeof response.embeddings);
-      console.log("Embeddings value:", response.embeddings);
+      console.log("Cohere response type:", typeof response);
+      console.log("Cohere response keys:", Object.keys(response));
+      console.log("Cohere embeddings:", response.embeddings);
 
-      const queryEmbedding = (response.embeddings as any).float?.[0];
+      let queryEmbedding: number[] | null = null;
+      
+      if (response.embeddings) {
+        const emb = response.embeddings as any;
+        if (Array.isArray(emb.float) && emb.float.length > 0) {
+          queryEmbedding = emb.float[0];
+        } else if (Array.isArray(emb) && emb.length > 0) {
+          queryEmbedding = emb[0];
+        }
+      }
+
       if (!queryEmbedding) {
-        console.error("Failed to get embedding from Cohere response");
+        console.error("Failed to get embedding. Response:", JSON.stringify(response));
         throw new Error("Cohere embedding failed");
       }
+
+      console.log("Query embedding length:", queryEmbedding.length);
+
       const { data: semanticMatches, error: semanticError } = await supabase.rpc(
         "match_stories",
         {
           query_embedding: queryEmbedding,
-          match_threshold: 0.5, // slightly lower threshold for broader matches
+          match_threshold: 0.5,
           match_count: 20,
         }
       );
 
-      if (semanticError) throw semanticError;
+      if (semanticError) {
+        console.error("Semantic search error:", semanticError);
+        throw semanticError;
+      }
+
+      console.log("Semantic matches type:", typeof semanticMatches);
+      console.log("Semantic matches:", JSON.stringify(semanticMatches));
 
       const existingIds = new Set(stories.map((s: any) => s.id));
-      const newStories = (semanticMatches || []).filter(
-        (s: any) => !existingIds.has(s.id)
+      
+      // Defensive: ensure semanticMatches is an array
+      const matchesArray = Array.isArray(semanticMatches) ? semanticMatches : [];
+      const newStories = matchesArray.filter(
+        (s: any) => s && s.id && !existingIds.has(s.id)
       );
 
       if (newStories.length > 0) {
@@ -194,6 +216,9 @@ export async function POST(request: Request) {
       })
     );
 
+    console.log("Final stories count:", storiesWithSharers.length);
+    console.log("First story:", storiesWithSharers.length > 0 ? JSON.stringify(storiesWithSharers[0]) : "none");
+
     const synthesis = buildSynthesis(storiesWithSharers, topic, startingLevel, mode);
 
     return NextResponse.json({
@@ -212,11 +237,13 @@ export async function POST(request: Request) {
 }
 
 function buildSynthesis(stories: any[], topic: string, level: string, mode: string) {
-  if (!stories || stories.length === 0) return null;
+  if (!stories || !Array.isArray(stories) || stories.length === 0) return null;
 
   const resourceCounts: Record<string, any> = {};
   stories.forEach((s) => {
-    s.resources?.forEach((r: any) => {
+    if (!s || !s.resources) return;
+    s.resources.forEach((r: any) => {
+      if (!r) return;
       const key = r.title || "Unknown";
       if (!resourceCounts[key]) resourceCounts[key] = { count: 0, data: r, stories: [] };
       resourceCounts[key].count++;
@@ -229,21 +256,20 @@ function buildSynthesis(stories: any[], topic: string, level: string, mode: stri
 
   const avgTime = Math.round(
     stories.reduce((sum, s) => {
+      if (!s) return sum;
       const days = s.duration_unit === "Months" ? s.duration_value * 30 : s.duration_unit === "Weeks" ? s.duration_value * 7 : s.duration_value;
       return sum + days;
     }, 0) / stories.length
   );
 
-  const frictionPatterns = stories.map((s) => s.what_worked).filter(Boolean).slice(0, 2);
+  const frictionPatterns = stories.map((s) => s?.what_worked).filter(Boolean).slice(0, 2);
   const bestStory = stories[0];
   
-  // Safer roadmap access
   let steps: any[] = [];
-  if (bestStory.roadmaps && Array.isArray(bestStory.roadmaps) && bestStory.roadmaps.length > 0) {
+  if (bestStory && bestStory.roadmaps && Array.isArray(bestStory.roadmaps) && bestStory.roadmaps.length > 0) {
     steps = bestStory.roadmaps[0]?.roadmap_steps || [];
   }
 
-  // Handle generic topic in title
   const displayTopic = (!topic || topic === 'Other' || topic === '+ Other') ? 'this topic' : topic;
 
   return {
@@ -251,10 +277,20 @@ function buildSynthesis(stories: any[], topic: string, level: string, mode: stri
     subtitle: mode === "interview"
       ? `${stories.length} people passed interviews starting from ${level.toLowerCase()}. Here is what worked.`
       : `${stories.length} people grew from ${level.toLowerCase()}. Here is their path.`,
-    topResource: topResource ? { name: topResource[0], cost: topResource[1].data.cost, type: topResource[1].data.type, citedBy: topResource[1].count, totalStories: stories.length } : null,
+    topResource: topResource ? { 
+      name: topResource[0], 
+      cost: topResource[1]?.data?.cost, 
+      type: topResource[1]?.data?.type, 
+      citedBy: topResource[1]?.count, 
+      totalStories: stories.length 
+    } : null,
     avgTime: { days: avgTime, display: avgTime < 7 ? `${avgTime} days` : avgTime < 30 ? `${Math.round(avgTime / 7)} weeks` : `${Math.round(avgTime / 30)} months` },
-    timeline: steps.slice(0, 3).map((s: any, i: number) => ({ step: i + 1, type: s.step_type, content: s.content })),
+    timeline: steps.slice(0, 3).map((s: any, i: number) => ({ step: i + 1, type: s?.step_type, content: s?.content })),
     frictionPattern: frictionPatterns.length > 0 ? { count: `${frictionPatterns.length} of ${stories.length} mentioned`, text: frictionPatterns[0] } : null,
-    sampleStory: { whatWorked: bestStory.what_worked, wishIKnew: bestStory.wish_i_knew, beginnerFriendly: bestStory.beginner_friendly },
+    sampleStory: bestStory ? { 
+      whatWorked: bestStory.what_worked, 
+      wishIKnew: bestStory.wish_i_knew, 
+      beginnerFriendly: bestStory.beginner_friendly 
+    } : null,
   };
 }
