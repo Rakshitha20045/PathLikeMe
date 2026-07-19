@@ -33,7 +33,7 @@ export async function POST() {
       inputType: "search_document",
     });
 
-    const embedding = response.embeddings[0];
+    const embedding = (response.embeddings as any).float[0];
 
     await supabase
       .from("stories")
