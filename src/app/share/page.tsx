@@ -54,19 +54,24 @@ export default function Share() {
     setResources(a => a.map((x, n) => n === i ? { ...x, [k]: v } : x));
 
   const go = () => {
-    let e = '';
-    if (s === 1 && !chosen) e = 'Please select or type a category';
-    if (s === 1 && !email) e = 'Please enter your email';
-    if (s === 1 && !profileId) e = 'Please verify your email (click Verify button)';
-    if (s === 2 && !level) e = 'Please select your starting level';
-    if (s === 3 && resources.length === 0 && !roadmap) e = 'Please add at least one resource or roadmap';
-    if (s === 3 && resources.some(x => !x.title || !x.links.some(Boolean))) e = 'Every resource needs a title and at least one link';
-    if (s === 4 && (!duration || !ready || (ready === 'no' && !extra))) e = 'Please complete your time and readiness details';
-    if (s === 5 && (!worked || !recommend)) e = 'Please share what worked and select a recommendation';
-    if (e) { setError(e); return; }
-    setError('');
+  let e = '';
+  if (s === 1 && !chosen) e = 'Please select or type a category';
+  if (s === 1 && !email) e = 'Please enter your email';
+  if (s === 1 && !profileId) e = 'Please verify your email (click Verify button)';
+  if (s === 2 && !level) e = 'Please select your starting level';
+  if (s === 3 && resources.length === 0 && !roadmap) e = 'Please add at least one resource or roadmap';
+  if (s === 3 && resources.some(x => !x.title || !x.links.some(Boolean))) e = 'Every resource needs a title and at least one link';
+  if (s === 4 && (!duration || !ready || (ready === 'no' && !extra))) e = 'Please complete your time and readiness details';
+  if (s === 5 && (!worked || !recommend)) e = 'Please share what worked and select a recommendation';
+  if (e) { setError(e); return; }
+  setError('');
+  
+  if (s === 6) {
+    saveStory();
+  } else {
     setS(x => x + 1);
-  };
+  }
+};
   const fetchProfile = async () => {
     if (!email) { setError('Please enter your email first'); return; }
     setError('');
