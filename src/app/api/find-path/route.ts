@@ -63,8 +63,15 @@ export async function POST(request: Request) {
         inputType: "search_query",
       });
 
-      const queryEmbedding = (response.embeddings as any).float[0];
+      console.log("Cohere raw response:", JSON.stringify(response, null, 2));
+      console.log("Embeddings type:", typeof response.embeddings);
+      console.log("Embeddings value:", response.embeddings);
 
+      const queryEmbedding = (response.embeddings as any).float?.[0];
+      if (!queryEmbedding) {
+        console.error("Failed to get embedding from Cohere response");
+        throw new Error("Cohere embedding failed");
+      }
       const { data: semanticMatches, error: semanticError } = await supabase.rpc(
         "match_stories",
         {
