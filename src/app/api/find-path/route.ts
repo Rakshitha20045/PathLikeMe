@@ -205,7 +205,7 @@ export async function POST(request: Request) {
 }
 
 function buildSynthesis(stories: any[], topic: string, level: string, mode: string) {
-  if (stories.length === 0) return null;
+  if (!stories || stories.length === 0) return null;
 
   const resourceCounts: Record<string, any> = {};
   stories.forEach((s) => {
@@ -217,7 +217,8 @@ function buildSynthesis(stories: any[], topic: string, level: string, mode: stri
     });
   });
 
-  const topResource = Object.entries(resourceCounts).sort((a: any, b: any) => b[1].count - a[1].count)[0];
+  const sortedResources = Object.entries(resourceCounts).sort((a: any, b: any) => b[1].count - a[1].count);
+  const topResource = sortedResources.length > 0 ? sortedResources[0] : null;
 
   const avgTime = Math.round(
     stories.reduce((sum, s) => {
@@ -228,7 +229,12 @@ function buildSynthesis(stories: any[], topic: string, level: string, mode: stri
 
   const frictionPatterns = stories.map((s) => s.what_worked).filter(Boolean).slice(0, 2);
   const bestStory = stories[0];
-  const steps = bestStory.roadmaps?.[0]?.roadmap_steps || [];
+  
+  // Safer roadmap access
+  let steps: any[] = [];
+  if (bestStory.roadmaps && Array.isArray(bestStory.roadmaps) && bestStory.roadmaps.length > 0) {
+    steps = bestStory.roadmaps[0]?.roadmap_steps || [];
+  }
 
   // Handle generic topic in title
   const displayTopic = (!topic || topic === 'Other' || topic === '+ Other') ? 'this topic' : topic;
@@ -236,8 +242,8 @@ function buildSynthesis(stories: any[], topic: string, level: string, mode: stri
   return {
     title: mode === "interview" ? `Pass your ${displayTopic} interview — fast` : `Master ${displayTopic} — the right way`,
     subtitle: mode === "interview"
-      ? `${stories.length} people passed interviews starting from ${level.toLowerCase()}. Here's what worked.`
-      : `${stories.length} people grew from ${level.toLowerCase()}. Here's their path.`,
+      ? `${stories.length} people passed interviews starting from ${level.toLowerCase()}. Here is what worked.`
+      : `${stories.length} people grew from ${level.toLowerCase()}. Here is their path.`,
     topResource: topResource ? { name: topResource[0], cost: topResource[1].data.cost, type: topResource[1].data.type, citedBy: topResource[1].count, totalStories: stories.length } : null,
     avgTime: { days: avgTime, display: avgTime < 7 ? `${avgTime} days` : avgTime < 30 ? `${Math.round(avgTime / 7)} weeks` : `${Math.round(avgTime / 30)} months` },
     timeline: steps.slice(0, 3).map((s: any, i: number) => ({ step: i + 1, type: s.step_type, content: s.content })),
