@@ -287,44 +287,39 @@ export default function ResultsContent() {
       )}
 
       {/* Language Filter */}
-      {availableLanguages.length > 0 && (
-        <div
-          className="card"
-          style={{
-            padding: "16px 20px",
-            marginBottom: "20px",
-            display: "flex",
-            alignItems: "center",
-            gap: "12px",
-            flexWrap: "wrap",
-          }}
-        >
-          <span style={{ fontSize: "14px", fontWeight: "600" }}>🌐 Language:</span>
-          <select
-            value={selectedLang}
-            onChange={(e) => setSelectedLang(e.target.value)}
-            style={{
-              padding: "8px 12px",
-              borderRadius: "8px",
-              border: "1px solid var(--border)",
-              fontSize: "14px",
-              background: "white",
-              cursor: "pointer",
-              minWidth: "120px",
-            }}
-          >
-            <option value="all">All languages</option>
-            {availableLanguages.map((lang: string) => (
-              <option key={lang} value={lang}>
-                {lang}
-              </option>
-            ))}
-          </select>
-          <span style={{ fontSize: "13px", color: "var(--ink-faint)" }}>
-            {stories.length} {stories.length === 1 ? "story" : "stories"} shown
-          </span>
-        </div>
-      )}
+      <div className="card" style={{
+  padding: "16px 20px",
+  marginBottom: "20px",
+  display: "flex",
+  alignItems: "center",
+  gap: "12px",
+  flexWrap: "wrap",
+}}>
+  <span style={{ fontSize: "14px", fontWeight: "600" }}>🌐 Language:</span>
+  <select
+    value={selectedLang}
+    onChange={(e) => setSelectedLang(e.target.value)}
+    style={{
+      padding: "8px 12px",
+      borderRadius: "8px",
+      border: "1px solid var(--border)",
+      fontSize: "14px",
+      background: "white",
+      cursor: "pointer",
+      minWidth: "120px",
+    }}
+  >
+    <option value="all">All languages</option>
+    {allLanguages.map((lang: string) => (
+      <option key={lang} value={lang}>
+        {lang}
+      </option>
+    ))}
+  </select>
+  <span style={{ fontSize: "13px", color: "var(--ink-faint)" }}>
+    {stories.length} {stories.length === 1 ? "story" : "stories"} shown
+  </span>
+</div>
 
       {/* Individual Stories */}
       <h2 style={{ fontSize: "20px", marginBottom: "16px" }}>
